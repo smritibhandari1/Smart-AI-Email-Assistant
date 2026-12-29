@@ -35,3 +35,69 @@ def get_gmail_service():
     service = build("gmail", "v1", credentials=creds)
 
     return service
+
+def fetch_emails(max_results=10):
+
+    service = get_gmail_service()
+
+    results = service.users().messages().list(
+        userId="me",
+        maxResults=max_results
+    ).execute()
+
+    messages = results.get("messages", [])
+
+    email_list = []
+
+    for message in messages:
+
+        email = service.users().messages().get(
+            userId="me",
+            id=message["id"],
+            format="metadata",
+            metadataHeaders=["From", "Subject", "Date"]
+        ).execute()
+
+        headers = email["payload"].get("headers", [])
+
+        sender = next(
+            (h["value"] for h in headers if h["name"].lower() == "from"),
+            "Unknown"
+        )
+
+        subject = next(
+            (h["value"] for h in headers if h["name"].lower() == "subject"),
+            "No Subject"
+        )
+
+        date = next(
+            (h["value"] for h in headers if h["name"].lower() == "date"),
+            "Unknown"
+        )
+
+        email_list.append({
+            "id": message["id"],
+            "sender": sender,
+            "subject": subject,
+            "date": date,
+            "snippet": email.get("snippet", "")
+        })
+
+    return email_list
+
+from utils.email_parser import extract_email_body
+
+
+def fetch_email_by_id(email_id):
+
+    service = get_gmail_service()
+
+    email = service.users().messages().get(
+        userId="me",
+        id=email_id,
+        format="full"
+    ).execute()
+
+    body = extract_email_body(email["payload"])
+
+    return body
